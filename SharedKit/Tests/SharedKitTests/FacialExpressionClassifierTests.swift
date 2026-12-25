@@ -22,7 +22,7 @@ final class FacialExpressionClassifierTests: XCTestCase {
     }
 
     func testFindsRealCornersRegardlessOfPointOrder() {
-        // Regression test for the real bug reported this session: a user's
+        // Regression test for the real bug reported: a user's
         // "lift" debug number barely moved between a neutral face and a
         // clear smile. Root cause was assuming the corners live at fixed
         // indices (0 and count/2) in `outerLips`, when Vision doesn't

@@ -24,7 +24,7 @@ final class ExpressionBaselineTrackerTests: XCTestCase {
     }
 
     func testIgnoresSmallFrameToFrameJitter() {
-        // Regression test for the bug found this session: classifying
+        // Regression test for the bug found: classifying
         // straight off raw per-frame scores let ordinary landmark jitter
         // alone cross the (very small) delta thresholds and flip the badge
         // with no real expression change.
@@ -132,7 +132,7 @@ final class ExpressionBaselineTrackerTests: XCTestCase {
     }
 
     func testKeepsShowingAHeldExpressionDespiteOccasionalNeutralReadingFrames() {
-        // Regression test for a real bug found this session: an earlier
+        // Regression test for a real bug found: an earlier
         // version required 3 *consecutive* identical frames before
         // switching the displayed expression, and froze the baseline
         // whenever the *raw instant* frame read as neutral. A real held
@@ -161,7 +161,7 @@ final class ExpressionBaselineTrackerTests: XCTestCase {
     }
 
     func testDoesNotGetPermanentlyStuckOnANaturalFacialAsymmetry() {
-        // Regression test for a real bug reported this session: a user with
+        // Regression test for a real bug reported: a user with
         // a normal, neutral face was told they were "sad". Once the
         // baseline learned an initial neutral, a face whose natural resting
         // asymmetry crossed one of the expression thresholds (very common —

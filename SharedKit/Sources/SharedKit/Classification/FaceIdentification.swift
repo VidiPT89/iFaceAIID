@@ -62,9 +62,10 @@ public struct KnownFacePrint: Codable, Sendable {
 
 @MainActor
 public final class FaceIdentityStore: ObservableObject {
-    public static let shared = FaceIdentityStore()
+    public static let shared = FaceIdentityStore(file: PrivateFile(name: "known-faces.json"), defaults: .standard)
 
-    private static let storageKey = "faceaiid.knownFacePrints"
+    /// Where earlier versions kept the faces; only read to move them out.
+    static let legacyStorageKey = "faceaiid.knownFacePrints"
     /// Distance below which two feature prints count as the same person.
     ///
     /// The scale depends on the feature-print revision. Revision 2 (macOS
@@ -96,31 +97,47 @@ public final class FaceIdentityStore: ObservableObject {
         return allPrints.map(\.name).filter { seen.insert($0).inserted }
     }
 
-    private init() {
-        load()
+    private let file: PrivateFile
+    private let defaults: UserDefaults
+
+    init(file: PrivateFile, defaults: UserDefaults) {
+        self.file = file
+        self.defaults = defaults
+        loadIfNeeded()
         // Property observers don't fire reliably for sets made during init.
         decodedPrints = Self.decode(allPrints)
     }
 
-    public func register(name: String, observation: VNFeaturePrintObservation) {
-        guard let data = try? NSKeyedArchiver.archivedData(withRootObject: observation, requiringSecureCoding: true) else { return }
-        var samplesForName = allPrints.filter { $0.name == name }
-        samplesForName.append(KnownFacePrint(name: name, data: data))
-        if samplesForName.count > Self.maxSamplesPerPerson {
-            samplesForName.removeFirst(samplesForName.count - Self.maxSamplesPerPerson)
+    /// Returns false when the face couldn't be stored.
+    @discardableResult
+    public func register(name: String, observation: VNFeaturePrintObservation) -> Bool {
+        loadIfNeeded()
+        guard let data = try? NSKeyedArchiver.archivedData(withRootObject: observation, requiringSecureCoding: true) else { return false }
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return save(Self.mergingSpellings(allPrints + [KnownFacePrint(name: name, data: data)]))
+    }
+
+    /// Joins samples stored under different spellings of one name ("Ana",
+    /// "ana"), under the first spelling, keeping the newest of each person.
+    /// Kept apart, they were so close to each other that the
+    /// two-people-too-similar check rejected both and nobody was recognized.
+    static func mergingSpellings(_ prints: [KnownFacePrint]) -> [KnownFacePrint] {
+        var order: [String] = []
+        var people: [String: [KnownFacePrint]] = [:]
+        for face in prints {
+            let key = nameKey(face.name)
+            if people[key] == nil { order.append(key) }
+            people[key, default: []].append(KnownFacePrint(name: people[key]?.first?.name ?? face.name, data: face.data))
         }
-        allPrints.removeAll { $0.name == name }
-        allPrints.append(contentsOf: samplesForName)
-        save()
+        return order.flatMap { (people[$0] ?? []).suffix(maxSamplesPerPerson) }
     }
 
     public func remove(name: String) {
-        allPrints.removeAll { $0.name == name }
-        save()
+        save(allPrints.filter { nameKey($0.name) != nameKey(name) })
     }
 
     public func sampleCount(for name: String) -> Int {
-        allPrints.filter { $0.name == name }.count
+        allPrints.filter { nameKey($0.name) == nameKey(name) }.count
     }
 
     public static var maxSamples: Int { maxSamplesPerPerson }
@@ -148,15 +165,34 @@ public final class FaceIdentityStore: ObservableObject {
         }
     }
 
-    private func load() {
-        guard let data = UserDefaults.standard.data(forKey: Self.storageKey),
-              let decoded = try? JSONDecoder().decode([KnownFacePrint].self, from: data) else { return }
-        allPrints = decoded
+    /// False until the file could be read; nothing is saved before that.
+    private var isLoaded = false
+
+    /// Tries again when the file couldn't be read at launch.
+    func loadIfNeeded() {
+        guard !isLoaded else { return }
+        let stored: [KnownFacePrint]?
+        do { stored = try file.load([KnownFacePrint].self) } catch { return }
+        isLoaded = true
+        if let stored {
+            allPrints = stored
+        } else if let data = defaults.data(forKey: Self.legacyStorageKey),
+                  let legacy = try? JSONDecoder().decode([KnownFacePrint].self, from: data) {
+            // The old copy only goes once the new one is safely written.
+            guard save(Self.mergingSpellings(legacy)) else {
+                allPrints = Self.mergingSpellings(legacy)
+                return
+            }
+        }
+        if (try? file.read()) != nil { defaults.removeObject(forKey: Self.legacyStorageKey) }
     }
 
-    private func save() {
-        guard let data = try? JSONEncoder().encode(allPrints) else { return }
-        UserDefaults.standard.set(data, forKey: Self.storageKey)
+    /// Keeps the previous state when the change can't be stored.
+    @discardableResult
+    private func save(_ prints: [KnownFacePrint]) -> Bool {
+        guard isLoaded, let data = try? JSONEncoder().encode(prints), file.write(data) else { return false }
+        allPrints = prints
+        return true
     }
 }
 
@@ -182,5 +218,49 @@ public struct IdentityStabilizer: Sendable {
     public mutating func reset() {
         recent = []
         shown = nil
+    }
+}
+
+/// What the screen says about the face in view.
+public enum IdentityState: Equatable, Sendable {
+    case checking
+    case unknown
+    case known(String)
+}
+
+/// Turns the individual checks into an answer that doesn't outlive the view
+/// it was based on: a name used to stay up for as long as *any* face was in
+/// the picture, even one too turned away to be judged.
+struct IdentityTracker {
+    private static let answerExpires: TimeInterval = 2.5
+
+    private var stabilizer = IdentityStabilizer()
+    private var checks = 0
+    private var lastCheckAt: TimeInterval?
+
+    mutating func judged(_ name: String?, at now: TimeInterval) -> IdentityState {
+        checks += 1
+        lastCheckAt = now
+        _ = stabilizer.push(name)
+        return state
+    }
+
+    /// Call for frames that weren't checked. A clear face is only waiting for
+    /// its next check, however slow the device; an unclear one can't be judged
+    /// and its answer runs out.
+    mutating func idle(faceIsClear: Bool, at now: TimeInterval) -> IdentityState {
+        if !faceIsClear, let lastCheckAt, now - lastCheckAt > Self.answerExpires { reset() }
+        return state
+    }
+
+    mutating func reset() {
+        stabilizer.reset()
+        checks = 0
+        lastCheckAt = nil
+    }
+
+    private var state: IdentityState {
+        if let name = stabilizer.shown { return .known(name) }
+        return checks >= 3 ? .unknown : .checking
     }
 }

@@ -6,30 +6,32 @@
 
 ## ✨ Features
 
-- ✅ Live hand gesture recognition for up to 2 hands at once, each labeled as your left/right hand — thumbs
+- ✅ Live hand gesture recognition for up to 2 hands at once, each labeled as your left/right hand: thumbs
   up/down, open palm, closed fist, peace sign, crossed fingers, pointing, three fingers (W), shaka, rock on,
-  the ASL/LGP "I love you" sign, OK, and the fingerspelling letters A, B, D, F, I, L, O and U — via
+  the ASL "I love you" sign, OK, and the fingerspelling letters B, D, F, I, L, O and U, via
   `VNDetectHumanHandPoseRequest`. Fingers count as folded only when clearly folded, so a relaxed, half-open
   hand reads as "nothing" rather than a wrong letter. This is a curated set of static hand shapes, **not**
   full sign-language recognition
+- ✅ **Practice mode**: asks for one gesture after another, explains how to make each, and keeps score
+- ✅ **Your own gestures**: name one, press Record gesture and hold a hand shape; it is recognized from then on, with either hand
 - ✅ Natural "mirror" camera preview on both platforms (iOS mirrors automatically; macOS cameras don't
   auto-mirror like a front-facing iPhone camera does, so it's mirrored explicitly to match)
-- ✅ Facial expression recognition — smile, laugh, sad, surprised, angry, kiss, mouth open, raised eyebrows, wink and eyes closed — from `VNDetectFaceLandmarksRequest` geometry, measured against each person's own neutral face. Tongue-out and puffed cheeks are **not** detected: Vision's landmarks don't track the tongue or the cheeks
-- ✅ Full head area shown as detected (forehead to chin), not just the eyes/nose/mouth mesh — Vision's landmark
+- ✅ Facial expression recognition: smile, laugh, sad, surprised, angry, kiss, mouth open, raised eyebrows, wink and eyes closed. It uses `VNDetectFaceLandmarksRequest` geometry, measured against each person's own neutral face. Tongue-out and puffed cheeks are **not** detected: Vision's landmarks don't track the tongue or the cheeks
+- ✅ Full head area shown as detected (forehead to chin), not just the eyes/nose/mouth mesh: Vision's landmark
   points never reach the forehead or hairline, so the whole head bounding box is drawn alongside the fine mesh
-- ✅ Head movement recognition — nodding yes, shaking no, head tilt, and looking left/right/up/down — from Vision's yaw/pitch/roll (face rectangles revision 3, which also reports pitch)
-- ✅ Approximate face identification — register a face and get recognized afterwards, using Vision's `VNGenerateImageFeaturePrintRequest` (no bundled third-party model; less precise than the web app's dedicated face-recognition net — see note below). A name is only shown when it wins several checks in a row and clearly beats any other registered person, and only frontal, upright faces are compared or registered
-- ✅ 100% on-device processing — no video or biometric data ever leaves the Mac or the iPhone
-- ✅ Shared `SharedKit` Swift package — the classifiers, the camera/Vision capture service and the whole UI live here once; each app target is just its `@main` entry point, icons and Info.plist
+- ✅ Head movement recognition: nodding yes, shaking no, head tilt, and looking left/right/up/down, from Vision's yaw/pitch/roll (face rectangles revision 3, which also reports pitch)
+- ✅ Approximate face identification: register a face and get recognized afterwards, using Vision's `VNGenerateImageFeaturePrintRequest` (no bundled third-party model; less precise than the web app's dedicated face-recognition net, see note below). A name is only shown when it wins several checks in a row and clearly beats any other registered person, and only frontal, upright faces are compared or registered
+- ✅ 100% on-device processing: no video or biometric data ever leaves the Mac or the iPhone. Registered faces and gestures are stored in a private file that is left out of iCloud and Time Machine backups
+- ✅ Shared `SharedKit` Swift package: the classifiers, the camera/Vision capture service and the whole UI live here once; each app target is just its `@main` entry point, icons and Info.plist
 - ✅ Animated hand-landmark and face-contour overlays drawn live over the camera preview
 - ✅ Fluid SwiftUI animations, including an animated splash screen
-- ✅ Runtime language switch — Português (PT-PT) and English
+- ✅ Runtime language switch: Português (PT-PT) and English
 - ✅ Dark mode, Light mode, and System mode
-- ✅ Custom color identity inspired by [ividi.dev](https://ividi.dev/) — burnt orange, amber and near-black
+- ✅ Custom color identity inspired by [ividi.dev](https://ividi.dev/): burnt orange, amber and near-black
 
 > **Note on face identification:** Apple doesn't expose a public, dedicated face-recognition API (unlike
 > Face ID itself, which is private to the system). This app approximates it with Vision's general-purpose
-> `VNGenerateImageFeaturePrintRequest` on the cropped face region — a reasonable, dependency-free
+> `VNGenerateImageFeaturePrintRequest` on the cropped face region, a reasonable, dependency-free
 > approximation, but noticeably less accurate across different lighting/angles than the web app's
 > face-api.js-based identification.
 
@@ -68,8 +70,9 @@ Press **Start camera** to detect hands, facial expressions and head movements to
 
 - Show a hand shape to see its label and landmark overlay.
 - Smile, nod or shake your head to see expression and movement badges.
-- Type a name and press **Register face** to save a local sample. Registration is available only while a face is detected, and the name stays filled for additional samples.
-- A progress indicator appears during startup, which can be cancelled. If permission is denied, **Open camera settings** takes you to the relevant settings. A missing camera has its own message.
+- Type a name and press **Register face** to save a local sample. Registration is available only while a face is detected, and the name stays filled for additional samples. Names that differ only in case are one person.
+- To add your own gesture, type a name, press **Record gesture** and hold the shape after the 3-second countdown.
+- A progress indicator appears during startup, which can be cancelled. If permission is denied, **Open camera settings** takes you to the relevant settings. A missing or unplugged camera has its own message.
 - Press **Stop camera** to stop capture and clear the current results. You can start it again without recreating the window.
 
 Switch language and appearance at any time from the toolbar.
@@ -90,7 +93,7 @@ After building, verify the signed app with:
 python3 scripts/check-camera-entitlement.py /path/to/iFaceAIID-Mac.app
 ```
 
-`swift test` runs unit tests for the gesture, expression, head and identity logic — including hand points Vision produced on MediaPipe's public test photos (`SharedKit/Tests/SharedKitTests/Fixtures`) — and the camera lifecycle (permission handling, start/stop races) in `SharedKit` — no camera or device needed.
+`swift test` runs unit tests for the gesture, expression, head and identity logic, including hand points Vision produced on MediaPipe's public test photos (`SharedKit/Tests/SharedKitTests/Fixtures`), and the camera lifecycle (permission handling, start/stop races) in `SharedKit`; no camera or device needed.
 
 ## 📄 License
 

@@ -30,19 +30,37 @@ final class RealHandsTests: XCTestCase {
         "portrait_mirror.jpg": [.openPalm, .none],
     ]
 
-    func testClassifierOnRealVisionHands() throws {
+    private func realHands() throws -> [(image: String, landmarks: HandLandmarks)] {
         let url = try XCTUnwrap(Bundle.module.url(forResource: "vision-hands-real", withExtension: "json", subdirectory: "Fixtures"))
         let fixture = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: url))
         XCTAssertFalse(fixture.hands.isEmpty)
-        for hand in fixture.hands {
+        return fixture.hands.map { hand in
             var recognized: [VNHumanHandPoseObservation.JointName: (location: CGPoint, confidence: Float)] = [:]
             for (key, value) in hand.joints {
                 let name = VNHumanHandPoseObservation.JointName(rawValue: VNRecognizedPointKey(rawValue: key))
                 recognized[name] = (CGPoint(x: value[0], y: value[1]), Float(value[2]))
             }
             let landmarks = VisionHandMapping.landmarks(from: recognized).aspectCorrected(hand.width / hand.height)
-            let gesture = HandGestureClassifier.classify(landmarks)
+            return (hand.image, landmarks)
+        }
+    }
+
+    func testClassifierOnRealVisionHands() throws {
+        for hand in try realHands() {
+            let gesture = HandGestureClassifier.classify(hand.landmarks)
             XCTAssertTrue(expected[hand.image]?.contains(gesture) ?? false, "\(hand.image): got \(gesture)")
+        }
+    }
+
+    func testRecordedGestureMatchesOnlyItsOwnShape() throws {
+        let hands = try realHands()
+        let pointing = try XCTUnwrap(hands.first { $0.image == "pointing_up.jpg" }).landmarks
+        let recorded = [CustomGesture(name: "Foguetão", samples: [try XCTUnwrap(HandShape(pointing, handedness: .right))])]
+        for hand in hands {
+            let matches = [Handedness.left, .right].contains { side in
+                HandShape(hand.landmarks, handedness: side).flatMap { CustomGesture.match($0, in: recorded) } != nil
+            }
+            XCTAssertEqual(matches, ["pointing_up.jpg", "pointing_up_mirror.jpg"].contains(hand.image), hand.image)
         }
     }
 }

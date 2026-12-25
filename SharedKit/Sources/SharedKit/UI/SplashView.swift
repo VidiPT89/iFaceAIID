@@ -2,7 +2,9 @@ import SwiftUI
 
 public struct SplashView: View {
     @ObservedObject private var localization = LocalizationManager.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isVisible = false
+    @State private var isFinishing = false
     private let onFinish: () -> Void
 
     public init(onFinish: @escaping () -> Void) {
@@ -54,11 +56,17 @@ public struct SplashView: View {
             }
         }
         .onAppear {
-            withAnimation(.easeOut(duration: 0.7)) { isVisible = true }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.6) {
-                withAnimation(.easeInOut(duration: 0.5)) { isVisible = false }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { onFinish() }
-            }
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.7)) { isVisible = true }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { finish() }
         }
+        // A tap skips the intro.
+        .contentShape(Rectangle())
+        .onTapGesture { finish() }
+    }
+
+    private func finish() {
+        guard !isFinishing else { return }
+        isFinishing = true
+        withAnimation(.easeInOut(duration: 0.4)) { onFinish() }
     }
 }

@@ -7,7 +7,7 @@ final class HeadMovementTrackerTests: XCTestCase {
     private func hold(pitch: Double = 0, yaw: Double = 0, roll: Double = 0, frames: Int = 1) -> HeadMovement {
         let tracker = HeadMovementTracker()
         var result: HeadMovement = .none
-        for _ in 0..<frames { result = tracker.push(pitch: pitch, yaw: yaw, roll: roll) }
+        for i in 0..<frames { result = tracker.push(pitch: pitch, yaw: yaw, roll: roll, at: Double(i) / 30) }
         return result
     }
 
@@ -24,17 +24,34 @@ final class HeadMovementTrackerTests: XCTestCase {
         XCTAssertEqual(hold(pitch: 12 * degree, frames: 25), .none)
     }
 
-    func testNodAndShake() {
-        func oscillate(pitchAxis: Bool) -> HeadMovement {
-            let tracker = HeadMovementTracker()
-            var result: HeadMovement = .none
-            for i in 0..<24 {
-                let swing = (i % 6 < 3 ? 1.0 : -1.0) * 12 * degree
-                result = tracker.push(pitch: pitchAxis ? swing : 0, yaw: pitchAxis ? 0 : swing, roll: 0)
-            }
-            return result
+    /// Share of readings, once under way, that reported `expected`.
+    private func share(_ expected: HeadMovement, rate: Double, _ movement: (Double) -> (pitch: Double, yaw: Double)) -> Double {
+        let tracker = HeadMovementTracker()
+        var hits = 0.0, total = 0.0
+        for i in 0..<Int(5 * rate) {
+            let t = Double(i) / rate
+            let angles = movement(t)
+            let result = tracker.push(pitch: angles.pitch, yaw: angles.yaw, roll: 0, at: t)
+            guard t >= 1.7 else { continue }
+            total += 1
+            if result == expected { hits += 1 }
         }
-        XCTAssertEqual(oscillate(pitchAxis: true), .nodYes)
-        XCTAssertEqual(oscillate(pitchAxis: false), .shakeNo)
+        return hits / total
+    }
+
+    /// Regression: the window used to be a number of readings, so calm nods
+    /// were missed about half the time, more so at higher frame rates.
+    func testOrdinaryNodsAndShakesAtAnyFrameRate() {
+        for rate in [15.0, 30, 60] {
+            for perSecond in [1.2, 1.5, 2, 2.5] {
+                let angle = { (t: Double) in 12 * self.degree * sin(2 * .pi * perSecond * t) }
+                XCTAssertGreaterThan(share(.nodYes, rate: rate) { (angle($0), 0) }, 0.9, "\(perSecond)/s at \(rate) fps")
+                XCTAssertGreaterThan(share(.shakeNo, rate: rate) { (0, angle($0)) }, 0.9, "\(perSecond)/s at \(rate) fps")
+            }
+        }
+    }
+
+    func testASingleGlanceAsideIsNotAShake() {
+        XCTAssertEqual(share(.shakeNo, rate: 30) { (0, $0 > 2 && $0 < 2.8 ? 30 * self.degree : 0) }, 0)
     }
 }

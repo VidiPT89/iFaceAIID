@@ -7,8 +7,10 @@ struct DetectionView: View {
     @StateObject private var capture = CaptureService()
     @ObservedObject private var localization = LocalizationManager.shared
     @ObservedObject private var identityStore = FaceIdentityStore.shared
+    @ObservedObject private var gestureStore = CustomGestureStore.shared
     @ObservedObject private var debugMode = DebugModeStore.shared
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @State private var nameInput = ""
 
     private var isRunning: Bool { capture.status == .running }
@@ -35,6 +37,10 @@ struct DetectionView: View {
                 }
 
                 badges
+
+                if isRunning, let practice = capture.practice {
+                    practicePanel(practice)
+                }
             }
             .aspectRatio(Self.stageAspectRatio, contentMode: .fit)
             #if os(macOS)
@@ -54,39 +60,35 @@ struct DetectionView: View {
             .buttonStyle(.plain)
 
             if isRunning {
-                HStack {
+                Button(localization.string(capture.practice == nil ? .practiceStart : .practiceStop)) { capture.togglePractice() }
+                    .buttonStyle(.bordered)
+            }
+
+            if isRunning, capture.practice == nil {
+                VStack(spacing: 8) {
+                    // One name for both: the name stays filled so several
+                    // samples (different angles/lighting) can be saved in a row.
                     TextField(localization.string(.faceIdNamePlaceholder), text: $nameInput)
                         .textFieldStyle(.roundedBorder)
-                    Button(localization.string(.faceIdRegister)) {
-                        // The name stays filled so several samples (different
-                        // angles/lighting) can be saved in a row.
-                        capture.registerCurrentFace(name: nameInput)
+                    ViewThatFits(in: .horizontal) {
+                        HStack { registrationButtons }
+                        VStack { registrationButtons }
                     }
-                    .disabled(nameInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !capture.faceDetected)
-                }
-
-                if let feedback = capture.registrationFeedback {
-                    Text(feedback).font(.caption).foregroundStyle(.secondary)
+                    Text(registrationStatus)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                 }
             }
 
-            if !identityStore.knownFaces.isEmpty {
+            if !identityStore.knownFaces.isEmpty || !gestureStore.gestures.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack {
                         ForEach(identityStore.knownFaces, id: \.self) { name in
-                            HStack(spacing: 4) {
-                                Text(name).font(.caption)
-                                Button {
-                                    identityStore.remove(name: name)
-                                } label: {
-                                    Image(systemName: "xmark.circle.fill")
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("\(localization.string(.faceIdRemove)) \(name)")
-                            }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4)
-                            .background(Color.gray.opacity(0.2), in: Capsule())
+                            chip(name, icon: "person.fill") { identityStore.remove(name: name) }
+                        }
+                        ForEach(gestureStore.gestures, id: \.name) { gesture in
+                            chip(gesture.name, icon: "hand.raised.fill") { gestureStore.remove(name: gesture.name) }
                         }
                     }
                 }
@@ -97,10 +99,52 @@ struct DetectionView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
+        .onChange(of: scenePhase) { phase in
+            guard phase == .active else { return }
+            identityStore.loadIfNeeded()
+            gestureStore.loadIfNeeded()
+        }
         .onDisappear {
             // Defer observable changes until SwiftUI has finished removing the view.
             Task { @MainActor in capture.stop() }
         }
+    }
+
+    // MARK: - Registration
+
+    private var trimmedName: String { nameInput.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    @ViewBuilder
+    private var registrationButtons: some View {
+        Button(localization.string(.faceIdRegister)) { capture.registerCurrentFace(name: nameInput) }
+            .disabled(trimmedName.isEmpty || !capture.faceDetected)
+        Button(localization.string(.customRecord)) { capture.recordGesture(name: nameInput) }
+            .disabled(trimmedName.isEmpty || capture.recordingStep != nil)
+    }
+
+    private var registrationStatus: String {
+        switch capture.recordingStep {
+        case .countdown(let seconds): return "\(localization.string(.customGetReady)) \(seconds)"
+        case .capturing: return localization.string(.customRecording)
+        case nil: return capture.registrationFeedback ?? localization.string(.customHint)
+        }
+    }
+
+    private func chip(_ name: String, icon: String, onRemove: @escaping () -> Void) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon).font(.caption2).foregroundStyle(.secondary).accessibilityHidden(true)
+            Text(name).font(.caption)
+            Button(action: onRemove) {
+                Image(systemName: "xmark.circle.fill")
+                    .padding(6)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(localization.string(.faceIdRemove)) \(name)")
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, 4)
+        .background(Color.gray.opacity(0.2), in: Capsule())
     }
 
     // MARK: - Stage layers
@@ -189,12 +233,39 @@ struct DetectionView: View {
         .padding(8)
     }
 
+    /// The gesture being asked for, how to make it, and the score.
+    private func practicePanel(_ practice: PracticeRound) -> some View {
+        VStack {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(localization.string(practice.target.localizedKey)).font(.headline)
+                    Spacer()
+                    Text("\(localization.string(.practiceScore)): \(practice.score)").font(.subheadline.weight(.semibold))
+                }
+                HStack(alignment: .firstTextBaseline) {
+                    if let howTo = practice.target.howToKey {
+                        Text(localization.string(howTo)).font(.subheadline)
+                    }
+                    Spacer()
+                    Button(localization.string(.practiceSkip)) { capture.skipPracticeTarget() }
+                        .buttonStyle(.plain)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(BrandColor.accentSecondary)
+                }
+            }
+            .padding(12)
+            .foregroundStyle(.white)
+            .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            Spacer()
+        }
+    }
+
     private var badges: some View {
         VStack {
             Spacer()
             if isRunning {
                 HStack(spacing: 8) {
-                    ForEach(capture.hands.filter { $0.gesture != .none }) { hand in
+                    ForEach(capture.hands.filter { $0.gesture != ShownGesture.none }) { hand in
                         badge(hand.localizedLabel(using: localization))
                     }
                     if capture.expression != .none {
@@ -206,10 +277,10 @@ struct DetectionView: View {
                 }
                 .animation(.spring(response: 0.35, dampingFraction: 0.7), value: capture.hands.map(\.gesture))
                 if capture.faceDetected {
-                    if let name = capture.identityName {
-                        badge(name)
-                    } else {
-                        badge(localization.string(.faceIdUnknown), muted: true)
+                    switch capture.identity {
+                    case .known(let name): badge(name)
+                    case .unknown: badge(localization.string(.faceIdUnknown), muted: true)
+                    case .checking: badge(localization.string(.faceIdChecking), muted: true)
                     }
                 }
             }

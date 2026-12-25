@@ -49,10 +49,10 @@ final class CameraLifecycleTests: XCTestCase {
     func testStopClearsResultsAndFeedback() {
         let capture = CaptureService(authorizationStatus: { .denied }, requestAccess: { _ in })
         capture.registrationFeedback = "Saved"
-        capture.identityName = "Test"
+        capture.identity = .known("Test")
         capture.stop()
         XCTAssertNil(capture.registrationFeedback)
-        XCTAssertNil(capture.identityName)
+        XCTAssertEqual(capture.identity, .checking)
         XCTAssertTrue(capture.hands.isEmpty)
         XCTAssertFalse(capture.faceDetected)
     }

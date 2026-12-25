@@ -14,14 +14,18 @@ targets:
     info:
       path: Info.plist
       properties:
+        CFBundleDisplayName: Face AI ID
         UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSCameraUsageDescription: "Face AI ID needs camera access to recognize hand gestures, facial expressions and registered faces in real time. Nothing leaves your device."
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.ividi.faceaiid
+        DEVELOPMENT_TEAM: S769436W24
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
       - package: SharedKit
+    scheme: {}

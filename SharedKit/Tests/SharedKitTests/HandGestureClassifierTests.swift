@@ -295,9 +295,9 @@ final class HandGestureClassifierTests: XCTestCase {
         XCTAssertEqual(HandGestureClassifier.classify(HandLandmarks(points: points)), .letterD)
     }
 
-    func testLetterA() {
+    func testAThumbPointingSidewaysIsNeitherUpNorDown() {
         var fingers = allCurled
         fingers["thumb"] = FingerSpec(extended: true, dir: side)
-        XCTAssertEqual(HandGestureClassifier.classify(buildHand(fingers)), .letterA)
+        XCTAssertEqual(HandGestureClassifier.classify(buildHand(fingers)), .none)
     }
 }

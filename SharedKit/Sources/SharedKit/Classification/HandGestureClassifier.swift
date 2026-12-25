@@ -85,7 +85,7 @@ public enum HandGestureClassifier {
             return GeometryHelpers.distance(pa, pb) / handScale
         }
 
-        // ASL/LGP "O": thumb and index tips pinched into a circle, the
+        // ASL "O": thumb and index tips pinched into a circle, the
         // others folded. A fist also rests the thumb near the index tip
         // (0.19 on MediaPipe's fist photo), but that index lies folded flat
         // (tip 0.32 from its knuckle); an "O" index arcs out in front.
@@ -95,14 +95,14 @@ public enum HandGestureClassifier {
             return .letterO
         }
 
-        // ASL/LGP "F" (also the 👌 "OK" sign): pinched like "O", the other
+        // ASL "F" (also the 👌 "OK" sign): pinched like "O", the other
         // three straight out.
         if let pinch = relative(.thumbTip, .indexTip), pinch < 0.22,
            middleExtended, ringExtended, pinkyExtended {
             return .letterF
         }
 
-        // ASL/LGP "D": index up, thumb tip pressed against the middle
+        // ASL "D": index up, thumb tip pressed against the middle
         // fingertip. A plain pointing hand rests the thumb on the folded
         // middle finger too (0.20-0.35 on MediaPipe's pointing photos), so
         // only actual tip contact counts.
@@ -122,13 +122,13 @@ public enum HandGestureClassifier {
            let thumbTip = hand.point(.thumbTip)?.location,
            let thumbMcp = hand.point(.thumbCMC)?.location {
             // Vision's coordinate space is bottom-left origin, so "up" means a larger y.
-            if thumbTip.y > thumbMcp.y + 0.02 { return .thumbsUp }
-            if thumbTip.y < thumbMcp.y - 0.02 { return .thumbsDown }
-            // ASL/LGP "A": the same fist-with-thumb-out shape held sideways.
-            return .letterA
+            let rise = thumbTip.y - thumbMcp.y
+            // More up (or down) than sideways: a thumb pointing aside is neither.
+            if abs(rise) <= abs(thumbTip.x - thumbMcp.x) { return .none }
+            return rise > 0 ? .thumbsUp : .thumbsDown
         }
 
-        // Shaka / ASL-LGP "Y": thumb and pinky out, the middle three folded.
+        // Shaka / ASL "Y": thumb and pinky out, the middle three folded.
         if thumbExtended, pinkyExtended, indexCurled, middleCurled, ringCurled {
             return .shaka
         }

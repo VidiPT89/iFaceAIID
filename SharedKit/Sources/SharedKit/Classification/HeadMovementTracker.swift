@@ -8,7 +8,13 @@ import Foundation
 /// back-and-forth movements; tilt, turn and look are held poses, and
 /// movements win so a nod isn't reported as "looking down" halfway through.
 public final class HeadMovementTracker {
-    private static let historySize = 20
+    /// How far back nods and shakes are looked for. Kept in seconds: it used
+    /// to be the last 20 *readings*, which is only 0.67 s at 30 per second,
+    /// too short for a calm nod, and changes with the camera's frame rate.
+    private static let window: TimeInterval = 1.7
+    /// Direction changes needed. Glancing aside and back makes two, so two
+    /// can't tell a glance from a shake.
+    private static let minReversals = 3
     private static let oscillationThreshold = 0.09 // ~5°
     /// A slight lean is normal posture; ~15° is a deliberate tilt.
     private static let tiltThreshold = 0.26
@@ -19,23 +25,19 @@ public final class HeadMovementTracker {
     private static let lookDownThreshold = 0.4
     private static let lookUpThreshold = 0.3
 
-    private var pitchHistory: [Double] = []
-    private var yawHistory: [Double] = []
+    private var history: [(at: TimeInterval, pitch: Double, yaw: Double)] = []
 
     public init() {}
 
-    public func push(pitch: Double, yaw: Double, roll: Double) -> HeadMovement {
-        pitchHistory.append(pitch)
-        yawHistory.append(yaw)
-        if pitchHistory.count > Self.historySize { pitchHistory.removeFirst() }
-        if yawHistory.count > Self.historySize { yawHistory.removeFirst() }
+    /// `now` in seconds, on any steadily increasing clock.
+    public func push(pitch: Double, yaw: Double, roll: Double, at now: TimeInterval) -> HeadMovement {
+        history.append((now, pitch, yaw))
+        history.removeAll { now - $0.at > Self.window }
 
-        if pitchHistory.count == Self.historySize {
-            let pitchOscillations = Self.countSignChanges(pitchHistory, threshold: Self.oscillationThreshold)
-            let yawOscillations = Self.countSignChanges(yawHistory, threshold: Self.oscillationThreshold)
-            if pitchOscillations >= 2 && pitchOscillations >= yawOscillations { return .nodYes }
-            if yawOscillations >= 2 { return .shakeNo }
-        }
+        let pitchReversals = Self.countSignChanges(history.map(\.pitch), threshold: Self.oscillationThreshold)
+        let yawReversals = Self.countSignChanges(history.map(\.yaw), threshold: Self.oscillationThreshold)
+        if pitchReversals >= Self.minReversals && pitchReversals >= yawReversals { return .nodYes }
+        if yawReversals >= Self.minReversals { return .shakeNo }
 
         if abs(roll) > Self.tiltThreshold { return .tilt }
         if yaw > Self.turnThreshold { return .turnLeft }
@@ -46,8 +48,7 @@ public final class HeadMovementTracker {
     }
 
     public func reset() {
-        pitchHistory.removeAll()
-        yawHistory.removeAll()
+        history.removeAll()
     }
 
     private static func countSignChanges(_ values: [Double], threshold: Double) -> Int {

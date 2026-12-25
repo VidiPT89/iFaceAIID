@@ -8,6 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		3C788A0E3CB483C4E8318140 /* SharedKit in Frameworks */ = {isa = PBXBuildFile; productRef = 9AF43448ACA163044A23C7B5 /* SharedKit */; };
+		484632CA4BEBEB8038B3352A /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 24021F68A020B98246A8DB9A /* InfoPlist.strings */; };
+		93D9C0B87AA6474D0A3CA617 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 98230324108FB95880E6516C /* PrivacyInfo.xcprivacy */; };
 		B33B42633CB7864D29B55D7E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C001DA2C2F3EC0191BF9E68A /* Assets.xcassets */; };
 		DF4235BB4299C1AA4C9DE81C /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 201F543D0CFAB1C295A73230 /* App.swift */; };
 /* End PBXBuildFile section */
@@ -16,7 +18,10 @@
 		201F543D0CFAB1C295A73230 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		4A34E96DDC1C81D75E13C937 /* iFaceAIID.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = iFaceAIID.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		54FB38FA265DB1E9B4F96003 /* SharedKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SharedKit; path = ../SharedKit; sourceTree = SOURCE_ROOT; };
+		98230324108FB95880E6516C /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		C001DA2C2F3EC0191BF9E68A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		C149A38986ADFBCB1733D5AC /* pt */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = pt; path = pt.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		FD1E56CE78FFEC3F9F33D214 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -52,6 +57,8 @@
 			isa = PBXGroup;
 			children = (
 				C001DA2C2F3EC0191BF9E68A /* Assets.xcassets */,
+				98230324108FB95880E6516C /* PrivacyInfo.xcprivacy */,
+				24021F68A020B98246A8DB9A /* InfoPlist.strings */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -113,6 +120,9 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
+					AF6195F03BFF0FA49A8720DC = {
+						DevelopmentTeam = S769436W24;
+					};
 				};
 			};
 			buildConfigurationList = B24E14D409AD7165699C0649 /* Build configuration list for PBXProject "iFaceAIID" */;
@@ -121,6 +131,7 @@
 			knownRegions = (
 				Base,
 				en,
+				pt,
 			);
 			mainGroup = DDDEE38E995A90A9131C2B23;
 			minimizedProjectReferenceProxies = 1;
@@ -143,6 +154,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				B33B42633CB7864D29B55D7E /* Assets.xcassets in Resources */,
+				484632CA4BEBEB8038B3352A /* InfoPlist.strings in Resources */,
+				93D9C0B87AA6474D0A3CA617 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -158,6 +171,18 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXVariantGroup section */
+		24021F68A020B98246A8DB9A /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				FD1E56CE78FFEC3F9F33D214 /* en */,
+				C149A38986ADFBCB1733D5AC /* pt */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
 		3DCDF3266ACF4C6775F4E68F /* Debug */ = {
@@ -228,6 +253,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = S769436W24;
 				INFOPLIST_FILE = Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -302,6 +328,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = S769436W24;
 				INFOPLIST_FILE = Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (

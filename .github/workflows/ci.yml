@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --package-path SharedKit
+      - run: >
+          xcodebuild build -project iOS-App/iFaceAIID.xcodeproj -scheme iFaceAIID
+          -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+      - run: >
+          xcodebuild build -project macOS-App/iFaceAIID-Mac.xcodeproj -scheme iFaceAIID-Mac
+          -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO

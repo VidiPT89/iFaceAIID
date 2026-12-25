@@ -21,11 +21,20 @@ public final class CaptureService: NSObject, ObservableObject {
     @Published public private(set) var videoSize: CGSize = .zero
     @Published public private(set) var headMovement: HeadMovement = .none
     @Published public private(set) var status: CaptureStatus = .idle
-    /// The recognized person, only once they've won most recent checks.
-    @Published public internal(set) var identityName: String?
+    @Published public internal(set) var identity: IdentityState = .checking
+    /// Progress of a gesture being recorded; nil when none is.
+    @Published public private(set) var recordingStep: RecordingStep?
     @Published public internal(set) var registrationFeedback: String?
     @Published public private(set) var isStarting = false
     @Published public private(set) var failureMessage: LocalizedKey = .cameraError
+
+    /// The practice in progress, if any.
+    @Published public private(set) var practice: PracticeRound?
+
+    public enum RecordingStep: Equatable, Sendable {
+        case countdown(Int)
+        case capturing
+    }
 
     private let authorizationStatus: () -> AVAuthorizationStatus
     private let requestAccess: (@escaping @Sendable (Bool) -> Void) -> Void
@@ -51,11 +60,16 @@ public final class CaptureService: NSObject, ObservableObject {
         return request
     }()
     nonisolated(unsafe) private let faceRequest = VNDetectFaceLandmarksRequest()
-    private var identityStabilizer = IdentityStabilizer()
+    private var identityTracker = IdentityTracker()
+    private var observers: Set<AnyCancellable> = []
     /// Whether the latest face is seen clearly enough to register: frontal,
     /// upright and not too far away.
     nonisolated(unsafe) private var latestFaceIsRegistrable = false
-    nonisolated(unsafe) private var gestureStabilizers: [HandGestureStabilizer] = []
+    nonisolated(unsafe) private var handStabilizers = HandStabilizers()
+    /// Copy of the store's gestures for `queue`, refreshed on every change.
+    nonisolated(unsafe) private var customGestures: [CustomGesture] = []
+    nonisolated(unsafe) private var recording: GestureRecording?
+    nonisolated(unsafe) private var isPractising = false
     nonisolated(unsafe) private let tracker = HeadMovementTracker()
     nonisolated(unsafe) private let expressionTracker = ExpressionBaselineTracker()
     nonisolated(unsafe) private var latestPixelBuffer: CVPixelBuffer?
@@ -82,6 +96,89 @@ public final class CaptureService: NSObject, ObservableObject {
         self.requestAccess = requestAccess
         super.init()
         handRequest.maximumHandCount = 2
+        CustomGestureStore.shared.$gestures
+            .sink { [weak self] gestures in
+                guard let self else { return }
+                self.queue.async { self.customGestures = gestures }
+            }
+            .store(in: &observers)
+        observeCameraLoss()
+    }
+
+    /// The camera can go away while running: unplugged from a Mac, or the
+    /// system's camera service failing. Without this the last picture stayed
+    /// up as if nothing had happened. (An iPhone call or switching apps only
+    /// pauses the session; the system resumes it on its own.)
+    private func observeCameraLoss() {
+        let center = NotificationCenter.default
+        center.publisher(for: AVCaptureSession.runtimeErrorNotification, object: session)
+            .map { _ in LocalizedKey.cameraError }
+            .merge(with: center.publisher(for: AVCaptureDevice.wasDisconnectedNotification)
+                .compactMap { [session] note in
+                    let lost = note.object as? AVCaptureDevice
+                    let inUse = session.inputs.compactMap { ($0 as? AVCaptureDeviceInput)?.device.uniqueID }
+                    return lost.map { inUse.contains($0.uniqueID) } == true ? LocalizedKey.cameraDisconnected : nil
+                })
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] message in
+                MainActor.assumeIsolated {
+                    guard let self, self.status == .running || self.isStarting else { return }
+                    self.stop()
+                    // Start from scratch next time, with whatever camera is there.
+                    self.queue.async { self.isConfigured = false }
+                    self.failureMessage = message
+                    self.status = .failed
+                }
+            }
+            .store(in: &observers)
+    }
+
+    public func togglePractice() {
+        guard status == .running else { return }
+        practice = practice == nil ? PracticeRound() : nil
+        let active = practice != nil
+        queue.async { [self] in isPractising = active }
+    }
+
+    public func skipPracticeTarget() { practice?.skip() }
+
+    public func recordGesture(name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, status == .running, recordingStep == nil else { return }
+        registrationFeedback = nil
+        recordingStep = .countdown(3)
+        let token = generation
+        queue.async { [self] in
+            guard activeGeneration == token else { return }
+            recording = GestureRecording(name: name)
+        }
+    }
+
+    /// Advances a recording in progress with this frame's hand, if there is just one.
+    nonisolated private func advanceRecording(_ shape: HandShape?, at now: TimeInterval, token: UUID) {
+        guard var current = recording else { return }
+        let step = current.push(shape, at: now)
+        switch step {
+        case .countdown, .capturing: recording = current
+        case .finished, .noHand: recording = nil
+        }
+        let name = current.name
+        Task { @MainActor in
+            guard self.generation == token else { return }
+            switch step {
+            case .countdown(let seconds):
+                if self.recordingStep != .countdown(seconds) { self.recordingStep = .countdown(seconds) }
+            case .capturing:
+                if self.recordingStep != .capturing { self.recordingStep = .capturing }
+            case .finished(let samples):
+                self.recordingStep = nil
+                let saved = CustomGestureStore.shared.add(name: name, samples: samples)
+                self.registrationFeedback = LocalizationManager.shared.string(saved ? .customSaved : .customSaveFailed)
+            case .noHand:
+                self.recordingStep = nil
+                self.registrationFeedback = LocalizationManager.shared.string(.customNoHand)
+            }
+        }
     }
 
     public func start() {
@@ -120,19 +217,23 @@ public final class CaptureService: NSObject, ObservableObject {
         expression = .none
         expressionScores = nil
         headMovement = .none
-        identityName = nil
+        identity = .checking
+        recordingStep = nil
+        practice = nil
         faceDetected = false
         currentFaceLandmarks = nil
         currentFaceBoundingBox = .zero
         registrationFeedback = nil
-        identityStabilizer.reset()
+        identityTracker.reset()
         queue.async { [self] in
             latestFaceIsRegistrable = false
             activeGeneration = nil
             if session.isRunning { session.stopRunning() }
             tracker.reset()
             expressionTracker.reset()
-            gestureStabilizers.removeAll()
+            handStabilizers.reset()
+            recording = nil
+            isPractising = false
             latestPixelBuffer = nil
             latestFaceBoundingBox = nil
             frameCounter = 0
@@ -169,7 +270,10 @@ public final class CaptureService: NSObject, ObservableObject {
                     self.registrationFeedback = LocalizationManager.shared.string(.faceIdRegistrationFailed)
                     return
                 }
-                FaceIdentityStore.shared.register(name: name, observation: observation)
+                guard FaceIdentityStore.shared.register(name: name, observation: observation) else {
+                    self.registrationFeedback = LocalizationManager.shared.string(.faceIdRegistrationFailed)
+                    return
+                }
                 let count = FaceIdentityStore.shared.sampleCount(for: name)
                 self.registrationFeedback = "\(LocalizationManager.shared.string(.faceIdSampleSaved)) (\(count)/\(FaceIdentityStore.maxSamples))"
             }
@@ -181,6 +285,8 @@ public final class CaptureService: NSObject, ObservableObject {
             guard let self else { return }
             if !self.isConfigured {
                 self.session.beginConfiguration()
+                self.session.inputs.forEach(self.session.removeInput)
+                self.session.outputs.forEach(self.session.removeOutput)
                 self.session.sessionPreset = .high
                 guard let device = Self.captureDevice() else {
                     self.session.commitConfiguration()
@@ -293,39 +399,51 @@ extension CaptureService: AVCaptureVideoDataOutputSampleBufferDelegate {
               let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: Self.frameOrientation, options: [:])
         let videoSize = Self.orientedSize(of: pixelBuffer)
+        let now = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
 
         do {
             try handler.perform([handRequest, faceRectanglesRequest, faceRequest])
 
             let observations = handRequest.results ?? []
-            if gestureStabilizers.count > observations.count {
-                gestureStabilizers.removeLast(gestureStabilizers.count - observations.count)
-            }
-            let detectedHands: [DetectedHand] = observations.enumerated().map { index, observation in
+            let aspect = videoSize.height > 0 ? videoSize.width / videoSize.height : 1
+            let seen = observations.map { observation -> (landmarks: HandLandmarks, handedness: Handedness, shape: HandShape?, gesture: ShownGesture) in
                 let landmarks = VisionHandMapping.landmarks(from: observation)
-                let aspect = videoSize.height > 0 ? videoSize.width / videoSize.height : 1
-                let rawGesture = HandGestureClassifier.classify(landmarks.aspectCorrected(aspect))
-                if index >= gestureStabilizers.count { gestureStabilizers.append(HandGestureStabilizer()) }
-                let gesture = gestureStabilizers[index].push(rawGesture)
+                let corrected = landmarks.aspectCorrected(aspect)
                 let handedness = VisionHandMapping.handedness(from: observation)
-                return DetectedHand(id: index, landmarks: landmarks, gesture: gesture, handedness: handedness)
+                let shape = HandShape(corrected, handedness: handedness)
+                // A gesture the user took the trouble to record beats a built-in
+                // one, except in practice, where it could make the target impossible.
+                let custom = isPractising ? nil : shape.flatMap { CustomGesture.match($0, in: customGestures) }
+                let gesture = custom.map(ShownGesture.custom) ?? .builtIn(HandGestureClassifier.classify(corrected))
+                return (landmarks, handedness, shape, gesture)
             }
+            let shown = handStabilizers.push(seen.map { ($0.handedness, $0.gesture) })
+            let detectedHands = zip(seen, shown).enumerated().map { index, hand in
+                DetectedHand(id: index, landmarks: hand.0.landmarks, gesture: hand.1, handedness: hand.0.handedness)
+            }
+            // With two hands in view there's no telling which one is meant.
+            advanceRecording(seen.count == 1 ? seen[0].shape : nil, at: now, token: token)
 
-            guard let face = faceRequest.results?.first, let landmarks2D = face.landmarks else {
+            // The person closest to the camera, not whoever Vision lists first.
+            let nearest = faceRequest.results?.max {
+                $0.boundingBox.width * $0.boundingBox.height < $1.boundingBox.width * $1.boundingBox.height
+            }
+            guard let face = nearest, let landmarks2D = face.landmarks else {
                 tracker.reset()
                 expressionTracker.reset()
                 latestPixelBuffer = nil
                 latestFaceBoundingBox = nil
                 latestFaceIsRegistrable = false
                 Task { @MainActor in
-                    self.identityStabilizer.reset()
+                    self.identityTracker.reset()
                     guard self.generation == token, self.status == .running else { return }
                     self.hands = detectedHands
+                    self.practice?.push(shown, at: now)
                     self.videoSize = videoSize
                     self.expression = .none
                     self.expressionScores = nil
                     self.headMovement = .none
-                    self.identityName = nil
+                    self.identity = .checking
                     self.faceDetected = false
                     self.currentFaceLandmarks = nil
                 }
@@ -337,7 +455,7 @@ extension CaptureService: AVCaptureVideoDataOutputSampleBufferDelegate {
             let yaw = (face.yaw?.doubleValue ?? 0) * Self.yawTowardOwnLeft
             let pitch = face.pitch?.doubleValue ?? 0
             let roll = face.roll?.doubleValue ?? 0
-            let movement = tracker.push(pitch: pitch, yaw: yaw, roll: roll)
+            let movement = tracker.push(pitch: pitch, yaw: yaw, roll: roll, at: now)
 
             latestPixelBuffer = pixelBuffer
             latestFaceBoundingBox = face.boundingBox
@@ -357,6 +475,7 @@ extension CaptureService: AVCaptureVideoDataOutputSampleBufferDelegate {
             Task { @MainActor in
                 guard self.generation == token, self.status == .running else { return }
                 self.hands = detectedHands
+                self.practice?.push(shown, at: now)
                 self.videoSize = videoSize
                 self.expression = expression
                 self.expressionScores = scores
@@ -366,7 +485,9 @@ extension CaptureService: AVCaptureVideoDataOutputSampleBufferDelegate {
                 self.currentFaceBoundingBox = face.boundingBox
                 if shouldCheckIdentity {
                     let name = identityObservation.flatMap { FaceIdentityStore.shared.match($0) }?.name
-                    self.identityName = self.identityStabilizer.push(name)
+                    self.identity = self.identityTracker.judged(name, at: now)
+                } else {
+                    self.identity = self.identityTracker.idle(faceIsClear: faceIsClear, at: now)
                 }
             }
         } catch {

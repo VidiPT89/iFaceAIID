@@ -11,7 +11,6 @@ extension DetectedGesture {
         case .threeFingers: return .gestureThreeFingers
         case .shaka: return .gestureShaka
         case .iLoveYou: return .gestureILoveYou
-        case .letterA: return .gestureLetterA
         case .letterD: return .gestureLetterD
         case .letterF: return .gestureLetterF
         case .letterI: return .gestureLetterI
@@ -22,6 +21,31 @@ extension DetectedGesture {
         case .letterU: return .gestureLetterU
         case .fingersCrossed: return .gestureFingersCrossed
         case .none: return .gestureNone
+        }
+    }
+
+    /// How to make the shape, in a sentence; nil for `none`.
+    public var howToKey: LocalizedKey? {
+        switch self {
+        case .thumbsUp: return .howThumbsUp
+        case .thumbsDown: return .howThumbsDown
+        case .openPalm: return .howOpenPalm
+        case .closedFist: return .howClosedFist
+        case .peaceSign: return .howPeaceSign
+        case .pointing: return .howPointing
+        case .threeFingers: return .howThreeFingers
+        case .shaka: return .howShaka
+        case .iLoveYou: return .howILoveYou
+        case .rockOn: return .howRockOn
+        case .fingersCrossed: return .howFingersCrossed
+        case .letterB: return .howLetterB
+        case .letterD: return .howLetterD
+        case .letterF: return .howLetterF
+        case .letterI: return .howLetterI
+        case .letterL: return .howLetterL
+        case .letterO: return .howLetterO
+        case .letterU: return .howLetterU
+        case .none: return nil
         }
     }
 }
@@ -37,13 +61,17 @@ extension Handedness {
 }
 
 extension DetectedHand {
-    /// "Left hand — Open palm", or just the gesture text when handedness is
+    /// "Left hand: Open palm", or just the gesture text when handedness is
     /// unknown.
     @MainActor
     public func localizedLabel(using localization: LocalizationManager) -> String {
-        let gestureText = localization.string(gesture.localizedKey)
+        let gestureText: String
+        switch gesture {
+        case .builtIn(let shape): gestureText = localization.string(shape.localizedKey)
+        case .custom(let name): gestureText = name
+        }
         guard let key = handedness.localizedKey else { return gestureText }
-        return "\(localization.string(key)) — \(gestureText)"
+        return "\(localization.string(key)): \(gestureText)"
     }
 }
 

@@ -4,10 +4,10 @@
 public struct DetectedHand: Identifiable, Sendable {
     public let id: Int
     public let landmarks: HandLandmarks
-    public let gesture: DetectedGesture
+    public let gesture: ShownGesture
     public let handedness: Handedness
 
-    public init(id: Int, landmarks: HandLandmarks, gesture: DetectedGesture, handedness: Handedness = .unknown) {
+    public init(id: Int, landmarks: HandLandmarks, gesture: ShownGesture, handedness: Handedness = .unknown) {
         self.id = id
         self.landmarks = landmarks
         self.gesture = gesture
