@@ -17,12 +17,12 @@ public struct SplashView: View {
 
             VStack(spacing: 28) {
                 VStack(spacing: 14) {
-                    FigureView(figure: .gesture(isVisible ? .openPalm : .closedFist))
-                        .frame(width: 180)
-                        .foregroundStyle(.white)
+                    LogoView(size: 200)
+                        .scaleEffect(isVisible ? 1 : 0.85)
+                        .opacity(isVisible ? 1 : 0)
 
-                    Text(localization.string(.appTitle))
-                        .font(.system(size: 40, weight: .semibold))
+                    Wordmark(accent: Palette.accent)
+                        .font(.system(size: 40))
                         .foregroundStyle(.white)
 
                     Text(localization.string(.appTagline))

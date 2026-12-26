@@ -86,8 +86,8 @@ public struct RootView: View {
 
     private var brand: some View {
         HStack(spacing: 8) {
-            FigureView(figure: .gesture(.openPalm)).frame(width: 36)
-            Text(localization.string(.appTitle)).font(.headline).lineLimit(1)
+            LogoView(size: 38)
+            Wordmark().font(.title3)
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }

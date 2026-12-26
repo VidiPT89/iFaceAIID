@@ -1,4 +1,6 @@
-# 🖐️ iFaceAIID
+<p align="center"><img src="docs/logo.png" width="160" alt="iFaceAIID logo"></p>
+
+# iFaceAIID
 
 > Native macOS & iOS hand gesture recognition, built with SwiftUI and Apple's Vision framework, sharing one classification core across both platforms.
 
@@ -88,12 +90,12 @@ xcodebuild -project iOS-App/iFaceAIID.xcodeproj -scheme iFaceAIID -destination '
 swift test --package-path SharedKit
 ```
 
-The macOS target uses Hardened Runtime and must be signed with the camera entitlement in
+The macOS target uses Hardened Runtime and runs in the App Sandbox and must be signed with the camera entitlement in
 `macOS-App/iFaceAIID-Mac.entitlements`. Both Xcode configurations and `project.yml` reference it.
 After building, verify the signed app with:
 
 ```bash
-python3 scripts/check-camera-entitlement.py /path/to/iFaceAIID-Mac.app
+python3 scripts/check-camera-entitlement.py /path/to/iFaceAIID.app
 ```
 
 `swift test` runs unit tests for the gesture, expression, head and identity logic, including hand points Vision produced on MediaPipe's public test photos (`SharedKit/Tests/SharedKitTests/Fixtures`), and the camera lifecycle (permission handling, start/stop races) in `SharedKit`; no camera or device needed.

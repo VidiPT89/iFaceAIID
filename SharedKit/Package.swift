@@ -11,7 +11,7 @@ let package = Package(
         .library(name: "SharedKit", targets: ["SharedKit"]),
     ],
     targets: [
-        .target(name: "SharedKit"),
+        .target(name: "SharedKit", resources: [.process("Resources")]),
         .testTarget(name: "SharedKitTests", dependencies: ["SharedKit"], resources: [.copy("Fixtures")]),
     ]
 )

@@ -75,6 +75,7 @@ public struct SettingsView: View {
                 Section {
                     Text(localization.string(.settingsPrivacy)).foregroundStyle(Palette.foregroundMuted)
                     Text(localization.string(.splashDevelopedBy)).foregroundStyle(Palette.foregroundMuted)
+                    Link(localization.string(.settingsPolicy), destination: URL(string: "https://github.com/VidiPT89/iFaceAIID/blob/main/PRIVACY.md")!)
                     Link("ividi.dev", destination: URL(string: "https://ividi.dev/")!)
                     Link("GitHub", destination: URL(string: "https://github.com/VidiPT89/")!)
                 }

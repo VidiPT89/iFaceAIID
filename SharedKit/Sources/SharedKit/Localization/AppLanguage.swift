@@ -14,7 +14,6 @@ public enum AppLanguage: String, CaseIterable, Sendable {
 }
 
 public enum LocalizedKey: String, Sendable {
-    case appTitle
     case appTagline
     case splashDevelopedBy
     case cameraCancel
@@ -112,6 +111,7 @@ public enum LocalizedKey: String, Sendable {
     case customNeedsCamera
     case settingsTitle
     case settingsPrivacy
+    case settingsPolicy
     case commonClose
     case debugTitle
     case debugHint
@@ -161,8 +161,8 @@ public enum LocalizedKey: String, Sendable {
 }
 
 #if os(iOS)
-private let cameraDeniedPT = "Permissão de câmara recusada. Ativa-a em Definições → Face AI ID → Câmara."
-private let cameraDeniedEN = "Camera permission was denied. Enable it in Settings → Face AI ID → Camera."
+private let cameraDeniedPT = "Permissão de câmara recusada. Ativa-a em Definições → iFaceAIID → Câmara."
+private let cameraDeniedEN = "Camera permission was denied. Enable it in Settings → iFaceAIID → Camera."
 #else
 private let cameraDeniedPT = "Permissão de câmara recusada. Ativa-a em Definições do Sistema → Privacidade e Segurança → Câmara."
 private let cameraDeniedEN = "Camera permission was denied. Enable it in System Settings → Privacy & Security → Camera."
@@ -170,7 +170,6 @@ private let cameraDeniedEN = "Camera permission was denied. Enable it in System 
 
 private let strings: [AppLanguage: [LocalizedKey: String]] = [
     .portuguese: [
-        .appTitle: "Face AI ID",
         .appTagline: "Reconhecimento de gestos e expressões em tempo real",
         .splashDevelopedBy: "Criado por David Arsénio Martins",
         .cameraCancel: "Cancelar",
@@ -267,6 +266,7 @@ private let strings: [AppLanguage: [LocalizedKey: String]] = [
         .customNamePlaceholder: "Nome do teu gesto",
         .customNeedsCamera: "Inicia a câmara para gravares um gesto teu.",
         .settingsTitle: "Definições",
+        .settingsPolicy: "Política de privacidade",
         .settingsPrivacy: "O vídeo é analisado no teu dispositivo e nunca é enviado.",
         .commonClose: "Fechar",
         .debugTitle: "Números de diagnóstico",
@@ -304,7 +304,7 @@ private let strings: [AppLanguage: [LocalizedKey: String]] = [
         .themeLight: "Claro",
         .themeDark: "Escuro",
         .themeSystem: "Sistema",
-        .faceIdPrivacyNote: "O reconhecimento é aproximado. Os rostos ficam guardados só neste dispositivo e nunca são enviados para lado nenhum.",
+        .faceIdPrivacyNote: "Regista só quem concordar. O reconhecimento é aproximado. Os rostos ficam guardados só neste dispositivo e nunca são enviados. Remove uma pessoa e os dados dela são apagados.",
         .faceIdChecking: "A analisar…",
         .cameraDisconnected: "A câmara foi desligada. Volta a ligá-la e tenta outra vez.",
         .customRecord: "Gravar",
@@ -316,7 +316,6 @@ private let strings: [AppLanguage: [LocalizedKey: String]] = [
         .customHint: "Mostra uma mão e mantém o gesto depois da contagem.",
     ],
     .english: [
-        .appTitle: "Face AI ID",
         .appTagline: "Real-time gesture and expression recognition",
         .splashDevelopedBy: "Developed by David Arsénio Martins",
         .cameraCancel: "Cancel",
@@ -413,6 +412,7 @@ private let strings: [AppLanguage: [LocalizedKey: String]] = [
         .customNamePlaceholder: "Name of your gesture",
         .customNeedsCamera: "Start the camera to record your own gesture.",
         .settingsTitle: "Settings",
+        .settingsPolicy: "Privacy policy",
         .settingsPrivacy: "Video is analysed on your device and never sent.",
         .commonClose: "Close",
         .debugTitle: "Diagnostic numbers",
@@ -450,7 +450,7 @@ private let strings: [AppLanguage: [LocalizedKey: String]] = [
         .themeLight: "Light",
         .themeDark: "Dark",
         .themeSystem: "System",
-        .faceIdPrivacyNote: "Recognition is approximate. Faces are stored only on this device and are never sent anywhere.",
+        .faceIdPrivacyNote: "Only register people who agree. Recognition is approximate. Faces are stored only on this device and are never sent. Removing a person deletes their data.",
         .faceIdChecking: "Checking…",
         .cameraDisconnected: "The camera was disconnected. Reconnect it and try again.",
         .customRecord: "Record",

@@ -9,5 +9,6 @@ try:
     entitlements = plistlib.loads(result.stdout)
 except Exception:
     raise SystemExit("FAIL: signed app has no readable entitlements")
+assert entitlements.get("com.apple.security.app-sandbox") is True, "FAIL: signed app is not sandboxed"
 assert entitlements.get("com.apple.security.device.camera") is True, "FAIL: signed app lacks camera entitlement"
-print("PASS: signed app includes camera entitlement")
+print("PASS: signed app is sandboxed and includes camera entitlement")
