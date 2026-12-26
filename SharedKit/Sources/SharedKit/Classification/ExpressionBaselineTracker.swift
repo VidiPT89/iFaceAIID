@@ -22,6 +22,11 @@ public final class ExpressionBaselineTracker {
     /// baseline below tracks genuine drift (lighting, pose, a different
     /// person) on top of the smoothed signal.
     private var smoothed: ExpressionScores?
+    /// Frames spent learning a new face (half a second) before judging it:
+    /// the very first one can catch it mid-movement or half in view, and as
+    /// the neutral face it made the next seconds read wrong.
+    private let learningFrames = 15
+    private var framesSeen = 0
     private let smoothRate: CGFloat = 0.35
     /// How fast the baseline drifts toward frames classified as neutral.
     /// Slow enough that a brief expression doesn't get "absorbed" into the
@@ -66,6 +71,7 @@ public final class ExpressionBaselineTracker {
     public func reset() {
         baseline = nil
         smoothed = nil
+        framesSeen = 0
         recentWindow = []
     }
 
@@ -75,6 +81,7 @@ public final class ExpressionBaselineTracker {
             // yet, so seed both trackers directly rather than guessing.
             smoothed = scores
             baseline = scores
+            framesSeen = 1
             return .none
         }
 
@@ -91,6 +98,11 @@ public final class ExpressionBaselineTracker {
             mouthWidth: smooth(\.mouthWidth)
         )
         smoothed = s
+        if framesSeen < learningFrames {
+            framesSeen += 1
+            baseline = s
+            return .none
+        }
 
         let liftDelta = s.mouthCornerLift - base.mouthCornerLift
         let openDelta = s.mouthOpenAmount - base.mouthOpenAmount

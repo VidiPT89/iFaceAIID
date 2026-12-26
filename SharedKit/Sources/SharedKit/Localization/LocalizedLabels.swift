@@ -60,18 +60,14 @@ extension Handedness {
     }
 }
 
-extension DetectedHand {
-    /// "Left hand: Open palm", or just the gesture text when handedness is
-    /// unknown.
+extension ShownGesture {
+    /// The gesture's name in the app's language, or the one its owner gave it.
     @MainActor
-    public func localizedLabel(using localization: LocalizationManager) -> String {
-        let gestureText: String
-        switch gesture {
-        case .builtIn(let shape): gestureText = localization.string(shape.localizedKey)
-        case .custom(let name): gestureText = name
+    func name(using localization: LocalizationManager) -> String {
+        switch self {
+        case .builtIn(let shape): return localization.string(shape.localizedKey)
+        case .custom(let name): return name
         }
-        guard let key = handedness.localizedKey else { return gestureText }
-        return "\(localization.string(key)): \(gestureText)"
     }
 }
 

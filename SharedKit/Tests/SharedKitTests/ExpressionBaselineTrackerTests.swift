@@ -29,7 +29,7 @@ final class ExpressionBaselineTrackerTests: XCTestCase {
         // alone cross the (very small) delta thresholds and flip the badge
         // with no real expression change.
         let tracker = ExpressionBaselineTracker()
-        _ = feed(tracker, neutral, 10)
+        _ = feed(tracker, neutral, 20)
         let jitterUp = ExpressionScores(
             mouthCornerLift: neutral.mouthCornerLift + 0.001,
             mouthOpenAmount: neutral.mouthOpenAmount,
@@ -51,9 +51,23 @@ final class ExpressionBaselineTrackerTests: XCTestCase {
         XCTAssertFalse(sawNonNone)
     }
 
+    func testTheFirstFrameAloneIsNotTheNeutralFace() {
+        // Regression test: brows caught higher in the very first frame made
+        // the following seconds read as angry.
+        let tracker = ExpressionBaselineTracker()
+        _ = tracker.classify(neutral)
+        let settled = ExpressionScores(
+            mouthCornerLift: neutral.mouthCornerLift,
+            mouthOpenAmount: neutral.mouthOpenAmount,
+            eyeOpenRatio: neutral.eyeOpenRatio,
+            browRaise: neutral.browRaise - 0.05
+        )
+        for _ in 0..<60 { XCTAssertEqual(tracker.classify(settled), .none) }
+    }
+
     func testDetectsHeldSmile() {
         let tracker = ExpressionBaselineTracker()
-        _ = feed(tracker, neutral, 10)
+        _ = feed(tracker, neutral, 20)
         let smiling = ExpressionScores(
             mouthCornerLift: neutral.mouthCornerLift + 0.02,
             mouthOpenAmount: neutral.mouthOpenAmount,
@@ -65,7 +79,7 @@ final class ExpressionBaselineTrackerTests: XCTestCase {
 
     func testDetectsHeldSad() {
         let tracker = ExpressionBaselineTracker()
-        _ = feed(tracker, neutral, 10)
+        _ = feed(tracker, neutral, 20)
         let sad = ExpressionScores(
             mouthCornerLift: neutral.mouthCornerLift - 0.02,
             mouthOpenAmount: neutral.mouthOpenAmount,
@@ -77,7 +91,7 @@ final class ExpressionBaselineTrackerTests: XCTestCase {
 
     func testDetectsHeldAngry() {
         let tracker = ExpressionBaselineTracker()
-        _ = feed(tracker, neutral, 10)
+        _ = feed(tracker, neutral, 20)
         let angry = ExpressionScores(
             mouthCornerLift: neutral.mouthCornerLift,
             mouthOpenAmount: neutral.mouthOpenAmount,
@@ -89,7 +103,7 @@ final class ExpressionBaselineTrackerTests: XCTestCase {
 
     func testDetectsHeldSurprised() {
         let tracker = ExpressionBaselineTracker()
-        _ = feed(tracker, neutral, 10)
+        _ = feed(tracker, neutral, 20)
         let surprised = ExpressionScores(
             mouthCornerLift: neutral.mouthCornerLift,
             mouthOpenAmount: neutral.mouthOpenAmount + 0.08,
@@ -101,7 +115,7 @@ final class ExpressionBaselineTrackerTests: XCTestCase {
 
     func testDetectsBlinkFromRawScore() {
         let tracker = ExpressionBaselineTracker()
-        _ = feed(tracker, neutral, 10)
+        _ = feed(tracker, neutral, 20)
         let blinking = ExpressionScores(
             mouthCornerLift: neutral.mouthCornerLift,
             mouthOpenAmount: neutral.mouthOpenAmount,
@@ -118,7 +132,7 @@ final class ExpressionBaselineTrackerTests: XCTestCase {
     /// repeated frames like a held smile does.
     func testBlinkDisplaysWithoutWaitingForTheVote() {
         let tracker = ExpressionBaselineTracker()
-        _ = feed(tracker, neutral, 10)
+        _ = feed(tracker, neutral, 20)
         let blinking = ExpressionScores(
             mouthCornerLift: neutral.mouthCornerLift,
             mouthOpenAmount: neutral.mouthOpenAmount,
@@ -144,7 +158,7 @@ final class ExpressionBaselineTrackerTests: XCTestCase {
         // that only freezes the baseline on the displayed (post-vote)
         // result must tolerate this instead.
         let tracker = ExpressionBaselineTracker()
-        _ = feed(tracker, neutral, 10)
+        _ = feed(tracker, neutral, 20)
         let smiling = ExpressionScores(
             mouthCornerLift: neutral.mouthCornerLift + 0.02,
             mouthOpenAmount: neutral.mouthOpenAmount,
@@ -170,7 +184,7 @@ final class ExpressionBaselineTrackerTests: XCTestCase {
         // so once locked onto a non-none display it never had a chance to
         // learn that this *was* the neutral face all along.
         let tracker = ExpressionBaselineTracker()
-        _ = feed(tracker, neutral, 10) // seed a baseline from a truly neutral face first
+        _ = feed(tracker, neutral, 20) // seed a baseline from a truly neutral face first
         let asymmetricButNeutral = ExpressionScores(
             mouthCornerLift: neutral.mouthCornerLift - 0.02,
             mouthOpenAmount: neutral.mouthOpenAmount,
@@ -182,7 +196,7 @@ final class ExpressionBaselineTrackerTests: XCTestCase {
 
     func testResetClearsBaselineAndHysteresis() {
         let tracker = ExpressionBaselineTracker()
-        _ = feed(tracker, neutral, 10)
+        _ = feed(tracker, neutral, 20)
         let smiling = ExpressionScores(
             mouthCornerLift: neutral.mouthCornerLift + 0.02,
             mouthOpenAmount: neutral.mouthOpenAmount,
@@ -216,7 +230,7 @@ final class ExpressionBaselineTrackerTests: XCTestCase {
 
     private func settled() -> ExpressionBaselineTracker {
         let tracker = ExpressionBaselineTracker()
-        _ = feed(tracker, base, 10)
+        _ = feed(tracker, base, 20)
         return tracker
     }
 

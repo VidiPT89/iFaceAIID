@@ -12,24 +12,30 @@ import Combine
 /// failed). Only camera selection and frame orientation differ per platform.
 @MainActor
 public final class CaptureService: NSObject, ObservableObject {
-    @Published public private(set) var hands: [DetectedHand] = []
-    @Published public private(set) var expression: FacialExpression = .none
+    @Published public internal(set) var hands: [DetectedHand] = []
+    @Published public internal(set) var expression: FacialExpression = .none
     @Published public private(set) var expressionScores: ExpressionScores?
-    @Published public private(set) var faceDetected = false
+    @Published public internal(set) var faceDetected = false
     @Published public private(set) var currentFaceLandmarks: VNFaceLandmarks2D?
     @Published public private(set) var currentFaceBoundingBox: CGRect = .zero
     @Published public private(set) var videoSize: CGSize = .zero
-    @Published public private(set) var headMovement: HeadMovement = .none
-    @Published public private(set) var status: CaptureStatus = .idle
+    @Published public internal(set) var headMovement: HeadMovement = .none
+    @Published public internal(set) var status: CaptureStatus = .idle
     @Published public internal(set) var identity: IdentityState = .checking
     /// Progress of a gesture being recorded; nil when none is.
-    @Published public private(set) var recordingStep: RecordingStep?
+    @Published public internal(set) var recordingStep: RecordingStep?
     @Published public internal(set) var registrationFeedback: String?
     @Published public private(set) var isStarting = false
     @Published public private(set) var failureMessage: LocalizedKey = .cameraError
 
-    /// The practice in progress, if any.
-    @Published public private(set) var practice: PracticeRound?
+    /// The challenge in progress, or the outcome of the one that just ended.
+    @Published public internal(set) var challenge: ChallengeRound?
+    @Published public internal(set) var challengeResult: ChallengeResult?
+    /// What's on screen that was made for the first time ever, by raw value.
+    @Published public internal(set) var firsts: [String] = []
+    private var collector = Collector()
+    /// A challenge was asked for with the camera off: it begins with the picture.
+    private var challengePending = false
 
     public enum RecordingStep: Equatable, Sendable {
         case countdown(Int)
@@ -69,7 +75,7 @@ public final class CaptureService: NSObject, ObservableObject {
     /// Copy of the store's gestures for `queue`, refreshed on every change.
     nonisolated(unsafe) private var customGestures: [CustomGesture] = []
     nonisolated(unsafe) private var recording: GestureRecording?
-    nonisolated(unsafe) private var isPractising = false
+    nonisolated(unsafe) private var isInChallenge = false
     nonisolated(unsafe) private let tracker = HeadMovementTracker()
     nonisolated(unsafe) private let expressionTracker = ExpressionBaselineTracker()
     nonisolated(unsafe) private var latestPixelBuffer: CVPixelBuffer?
@@ -133,14 +139,42 @@ public final class CaptureService: NSObject, ObservableObject {
             .store(in: &observers)
     }
 
-    public func togglePractice() {
-        guard status == .running else { return }
-        practice = practice == nil ? PracticeRound() : nil
-        let active = practice != nil
-        queue.async { [self] in isPractising = active }
+    /// Also starts the camera when it's off.
+    public func startChallenge() {
+        challengeResult = nil
+        guard status == .running else {
+            start()
+            challengePending = isStarting
+            return
+        }
+        challenge = ChallengeRound()
+        queue.async { [self] in isInChallenge = true }
     }
 
-    public func skipPracticeTarget() { practice?.skip() }
+    public func skipChallengeTarget() { challenge?.skip() }
+
+    public func endChallenge() {
+        challenge = nil
+        challengeResult = nil
+        queue.async { [self] in isInChallenge = false }
+    }
+
+    public func clearFeedback() { registrationFeedback = nil }
+
+    /// Moves the challenge and the collection on by one frame.
+    private func advance(gestures: [ShownGesture], others: [String], at now: TimeInterval) {
+        challenge?.push(gestures, at: now)
+        if let challenge, challenge.isOver {
+            endChallenge()
+            challengeResult = CollectionStore.shared.finish(score: challenge.score)
+        }
+        let made = gestures.compactMap { gesture -> String? in
+            guard case .builtIn(let shape) = gesture, shape != .none else { return nil }
+            return shape.rawValue
+        }
+        collector.push(made + others.filter { $0 != "none" }, at: now, into: .shared)
+        if firsts != collector.firsts { firsts = collector.firsts }
+    }
 
     public func recordGesture(name: String) {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -185,6 +219,7 @@ public final class CaptureService: NSObject, ObservableObject {
         guard !isStarting, status != .running else { return }
         generation = UUID()
         let token = generation
+        challengePending = false
         isStarting = true
         status = .idle
         registrationFeedback = nil
@@ -219,7 +254,11 @@ public final class CaptureService: NSObject, ObservableObject {
         headMovement = .none
         identity = .checking
         recordingStep = nil
-        practice = nil
+        challenge = nil
+        challengeResult = nil
+        challengePending = false
+        collector = Collector()
+        firsts = []
         faceDetected = false
         currentFaceLandmarks = nil
         currentFaceBoundingBox = .zero
@@ -233,7 +272,7 @@ public final class CaptureService: NSObject, ObservableObject {
             expressionTracker.reset()
             handStabilizers.reset()
             recording = nil
-            isPractising = false
+            isInChallenge = false
             latestPixelBuffer = nil
             latestFaceBoundingBox = nil
             frameCounter = 0
@@ -242,7 +281,11 @@ public final class CaptureService: NSObject, ObservableObject {
 
     public func registerCurrentFace(name: String) {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, status == .running, faceDetected else { return }
+        guard !name.isEmpty, status == .running else { return }
+        guard faceDetected else {
+            registrationFeedback = LocalizationManager.shared.string(.faceIdNoFaceDetected)
+            return
+        }
         let token = generation
         queue.async { [weak self] in
             guard let self, self.activeGeneration == token else { return }
@@ -327,6 +370,8 @@ public final class CaptureService: NSObject, ObservableObject {
                 self.isStarting = false
                 self.status = running ? .running : .failed
                 self.failureMessage = .cameraError
+                if running, self.challengePending { self.startChallenge() }
+                self.challengePending = false
             }
         }
     }
@@ -412,8 +457,8 @@ extension CaptureService: AVCaptureVideoDataOutputSampleBufferDelegate {
                 let handedness = VisionHandMapping.handedness(from: observation)
                 let shape = HandShape(corrected, handedness: handedness)
                 // A gesture the user took the trouble to record beats a built-in
-                // one, except in practice, where it could make the target impossible.
-                let custom = isPractising ? nil : shape.flatMap { CustomGesture.match($0, in: customGestures) }
+                // one, except in a challenge, where it could make the target impossible.
+                let custom = isInChallenge ? nil : shape.flatMap { CustomGesture.match($0, in: customGestures) }
                 let gesture = custom.map(ShownGesture.custom) ?? .builtIn(HandGestureClassifier.classify(corrected))
                 return (landmarks, handedness, shape, gesture)
             }
@@ -438,7 +483,7 @@ extension CaptureService: AVCaptureVideoDataOutputSampleBufferDelegate {
                     self.identityTracker.reset()
                     guard self.generation == token, self.status == .running else { return }
                     self.hands = detectedHands
-                    self.practice?.push(shown, at: now)
+                    self.advance(gestures: shown, others: [], at: now)
                     self.videoSize = videoSize
                     self.expression = .none
                     self.expressionScores = nil
@@ -475,7 +520,7 @@ extension CaptureService: AVCaptureVideoDataOutputSampleBufferDelegate {
             Task { @MainActor in
                 guard self.generation == token, self.status == .running else { return }
                 self.hands = detectedHands
-                self.practice?.push(shown, at: now)
+                self.advance(gestures: shown, others: [expression.rawValue, movement.rawValue], at: now)
                 self.videoSize = videoSize
                 self.expression = expression
                 self.expressionScores = scores

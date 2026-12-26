@@ -18,6 +18,12 @@ struct FaceAIIDApp: App {
             }
             .preferredColorScheme(themeManager.theme.colorScheme)
         }
-        .windowResizability(.contentSize)
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentMinSize)
+        .defaultSize(width: 1160, height: 760)
+
+        Settings {
+            SettingsView().preferredColorScheme(themeManager.theme.colorScheme)
+        }
     }
 }

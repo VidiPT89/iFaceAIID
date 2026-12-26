@@ -13,29 +13,22 @@ public struct SplashView: View {
 
     public var body: some View {
         ZStack {
-            BrandColor.nearBlack.ignoresSafeArea()
+            Palette.stage.ignoresSafeArea()
 
             VStack(spacing: 28) {
                 VStack(spacing: 14) {
-                    RoundedRectangle(cornerRadius: 28, style: .continuous)
-                        .fill(BrandColor.gradient)
-                        .frame(width: 96, height: 96)
-                        .overlay(
-                            Text("FA")
-                                .font(.system(size: 32, weight: .black, design: .rounded))
-                                .foregroundStyle(.black)
-                        )
-                        .shadow(color: BrandColor.accent.opacity(0.5), radius: isVisible ? 28 : 8)
-                        .scaleEffect(isVisible ? 1 : 0.7)
-                        .opacity(isVisible ? 1 : 0)
+                    FigureView(figure: .gesture(isVisible ? .openPalm : .closedFist))
+                        .frame(width: 180)
+                        .foregroundStyle(.white)
 
                     Text(localization.string(.appTitle))
-                        .font(.system(size: 30, weight: .heavy, design: .rounded))
-                        .foregroundStyle(BrandColor.gradient)
+                        .font(.system(size: 40, weight: .semibold))
+                        .foregroundStyle(.white)
 
                     Text(localization.string(.appTagline))
                         .font(.subheadline)
-                        .foregroundStyle(.white.opacity(0.65))
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.white.opacity(0.75))
                 }
 
                 VStack(spacing: 6) {
@@ -49,14 +42,14 @@ public struct SplashView: View {
                         Link("github.com/VidiPT89", destination: URL(string: "https://github.com/VidiPT89/")!)
                     }
                     .font(.caption)
-                    .tint(BrandColor.accentSecondary)
+                    .tint(.white.opacity(0.75))
                 }
                 .opacity(isVisible ? 1 : 0)
                 .offset(y: isVisible ? 0 : 12)
             }
         }
         .onAppear {
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.7)) { isVisible = true }
+            withAnimation(reduceMotion ? nil : .spring(response: 0.7, dampingFraction: 0.75).delay(0.2)) { isVisible = true }
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { finish() }
         }
         // A tap skips the intro.
