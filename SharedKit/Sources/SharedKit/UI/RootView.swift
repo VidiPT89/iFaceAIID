@@ -99,6 +99,10 @@ public struct RootView: View {
     #if os(iOS)
     private var layout: some View {
         GeometryReader { geometry in
+            // An iPad on its side has room for the panel next to the picture,
+            // as on a Mac. `AnyLayout` keeps the camera running on a turn.
+            let isWide = geometry.size.width > geometry.size.height && geometry.size.width >= 800
+            let content = isWide ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(spacing: 10))
             VStack(spacing: 10) {
                 HStack {
                     brand
@@ -106,13 +110,18 @@ public struct RootView: View {
                     settingsButton
                 }
                 .padding(.leading, 4)
-                stage
-                if showsPanel {
-                    panel
-                        .frame(height: geometry.size.height * 0.38)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                content {
+                    stage
+                    if showsPanel {
+                        panel
+                            .frame(
+                                width: isWide ? 370 : nil,
+                                height: isWide ? nil : geometry.size.height * 0.38
+                            )
+                            .transition(.move(edge: isWide ? .trailing : .bottom).combined(with: .opacity))
+                    }
                 }
-                ModeSwitcher(mode: $mode)
+                ModeSwitcher(mode: $mode).frame(maxWidth: 560)
             }
             .padding(.horizontal, 12)
             .padding(.bottom, 4)

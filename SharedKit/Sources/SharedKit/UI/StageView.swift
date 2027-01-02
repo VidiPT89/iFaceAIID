@@ -125,7 +125,11 @@ struct StageView: View {
     /// front camera preview does.
     private var picture: some View {
         ZStack {
+            #if os(iOS)
+            CameraPreviewView(session: capture.session) { [capture] in capture.turnFrames(to: $0) }
+            #else
             CameraPreviewView(session: capture.session)
+            #endif
 
             if let faceLandmarks = capture.currentFaceLandmarks {
                 // Vision's landmark regions never reach the forehead or

@@ -72,7 +72,7 @@ enum Mode: CaseIterable {
     }
 }
 
-/// At the bottom on an iPhone, at the top on a Mac.
+/// At the bottom on an iPhone and an iPad, at the top on a Mac.
 struct ModeSwitcher: View {
     @Binding var mode: Mode
     @ObservedObject private var localization = LocalizationManager.shared

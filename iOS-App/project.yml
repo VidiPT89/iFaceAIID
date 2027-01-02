@@ -20,14 +20,20 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # An iPad is used any way up and in windows of any size.
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         NSCameraUsageDescription: "iFaceAIID needs camera access to recognize hand gestures, facial expressions and registered faces in real time. Nothing leaves your device."
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.ividi.faceaiid
         DEVELOPMENT_TEAM: S769436W24
         MARKETING_VERSION: "1.0.0"
-        CURRENT_PROJECT_VERSION: "1"
-        TARGETED_DEVICE_FAMILY: "1"
+        CURRENT_PROJECT_VERSION: "2"
+        TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
       - package: SharedKit

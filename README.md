@@ -2,7 +2,7 @@
 
 # iFaceAIID
 
-> Native macOS & iOS hand gesture recognition, built with SwiftUI and Apple's Vision framework, sharing one classification core across both platforms.
+> Native macOS, iOS & iPadOS hand gesture recognition, built with SwiftUI and Apple's Vision framework, sharing one classification core across both platforms.
 
 [Report Bug](https://github.com/VidiPT89/iFaceAIID/issues) · [Request Feature](https://github.com/VidiPT89/iFaceAIID/issues)
 
@@ -24,8 +24,9 @@
   points never reach the forehead or hairline, so the whole head bounding box is drawn alongside the fine mesh
 - ✅ Head movement recognition: nodding yes, shaking no, head tilt, and looking left/right/up/down, from Vision's yaw/pitch/roll (face rectangles revision 3, which also reports pitch)
 - ✅ Approximate face identification: register a face and get recognized afterwards, using Vision's `VNGenerateImageFeaturePrintRequest` (no bundled third-party model; less precise than the web app's dedicated face-recognition net, see note below). A name is only shown when it wins several checks in a row and clearly beats any other registered person, and only frontal, upright faces are compared or registered
-- ✅ 100% on-device processing: no video or biometric data ever leaves the Mac or the iPhone. Registered faces and gestures are stored in a private file that is left out of iCloud and Time Machine backups
+- ✅ 100% on-device processing: no video or biometric data ever leaves the Mac, the iPhone or the iPad. Registered faces and gestures are stored in a private file that is left out of iCloud and Time Machine backups
 - ✅ Shared `SharedKit` Swift package: the classifiers, the camera/Vision capture service and the whole UI live here once; each app target is just its `@main` entry point, icons and Info.plist
+- ✅ On iPad the camera and the layout follow the screen in any orientation, with the panel beside the picture in landscape
 - ✅ Animated hand-landmark and face-contour overlays drawn live over the camera preview
 - ✅ One visual language: gestures and faces are drawn as the very points and lines the detector sees, and turn into one another
 - ✅ Settings for language (Português PT-PT, English) and appearance (system, light, dark)

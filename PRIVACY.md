@@ -14,7 +14,7 @@ iFaceAIID does not collect any data. The developer never receives your video, yo
 - **What is stored, and only if you ask.** When you type a name and press Register, the app stores that name and up to 5 numeric descriptions (Apple Vision image feature prints) of that face. They are lists of numbers, not photos.
 - **What it is for.** Only to show the registered name when that person is in front of the camera. It is never used for authentication, advertising, profiling or any other purpose.
 - **Who it is shared with.** Nobody. It never leaves the device, and there is no server.
-- **Where it is kept.** In a private file of the app, left out of iCloud and Time Machine backups, and encrypted on iPhone while the device is locked.
+- **Where it is kept.** In a private file of the app, left out of iCloud and Time Machine backups, and encrypted on iPhone and iPad while the device is locked.
 - **For how long.** Until you remove the person in the People mode, which deletes their data at once, or until you delete the app and its data.
 - **Only register people who agree.**
 
@@ -44,7 +44,7 @@ A iFaceAIID não recolhe dados nenhuns. O programador nunca recebe o teu vídeo,
 - **O que é guardado, e só se pedires.** Quando escreves um nome e carregas em Registar, a app guarda esse nome e até 5 descrições numéricas do rosto (feitas pelo Vision, da Apple). São listas de números, não fotografias.
 - **Para que serve.** Só para mostrar o nome quando essa pessoa está à frente da câmara. Nunca serve para autenticação, publicidade, perfis ou outro fim.
 - **Com quem é partilhado.** Com ninguém. Nunca sai do dispositivo, e não existe servidor.
-- **Onde fica.** Num ficheiro privado da app, fora das cópias do iCloud e do Time Machine, e cifrado no iPhone enquanto está bloqueado.
+- **Onde fica.** Num ficheiro privado da app, fora das cópias do iCloud e do Time Machine, e cifrado no iPhone e no iPad enquanto está bloqueado.
 - **Durante quanto tempo.** Até removeres a pessoa no modo Pessoas, o que apaga logo os dados dela, ou até apagares a app e os seus dados.
 - **Regista só quem concordar.**
 

@@ -30,8 +30,8 @@ enum FaceFinding: Hashable {
     }
 }
 
-/// What goes with each mode: beside the camera on a Mac, below it on an
-/// iPhone. Takes no part in the camera's frame-by-frame updates.
+/// What goes with each mode: beside the camera on a Mac and on an iPad on
+/// its side, below it otherwise. Takes no part in the camera's frame-by-frame updates.
 struct PanelView: View {
     let capture: CaptureService
     let mode: Mode

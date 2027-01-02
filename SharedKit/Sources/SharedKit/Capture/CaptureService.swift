@@ -1,6 +1,9 @@
 @preconcurrency import AVFoundation
 @preconcurrency import Vision
 import Combine
+#if os(iOS)
+import UIKit
+#endif
 
 /// Runs hand and face detection off one shared camera session — both are
 /// independent Vision requests over the same frame, so a single session
@@ -86,6 +89,11 @@ public final class CaptureService: NSObject, ObservableObject {
     nonisolated(unsafe) private var frameCounter = 0
     nonisolated private static let identityFrameInterval = 10
     private let queue = DispatchQueue(label: "faceaiid.capture.queue")
+    /// On an iPad the camera connection itself turns and mirrors the frames,
+    /// following the screen, so they arrive just as the preview shows them.
+    /// Until the first turn is known they'd be sideways, and are skipped.
+    private nonisolated let turnsFrames: Bool
+    nonisolated(unsafe) private var framesAreTurned = false
 
     public override convenience init() {
         self.init(
@@ -100,6 +108,11 @@ public final class CaptureService: NSObject, ObservableObject {
     ) {
         self.authorizationStatus = authorizationStatus
         self.requestAccess = requestAccess
+        #if os(iOS)
+        turnsFrames = UIDevice.current.userInterfaceIdiom == .pad
+        #else
+        turnsFrames = false
+        #endif
         super.init()
         handRequest.maximumHandCount = 2
         CustomGestureStore.shared.$gestures
@@ -305,7 +318,7 @@ public final class CaptureService: NSObject, ObservableObject {
                 return
             }
             let observation = try? FaceIdentification.featurePrint(
-                from: buffer, faceBoundingBox: box, orientation: Self.frameOrientation
+                from: buffer, faceBoundingBox: box, orientation: frameOrientation
             )
             Task { @MainActor in
                 guard self.generation == token else { return }
@@ -331,6 +344,13 @@ public final class CaptureService: NSObject, ObservableObject {
                 self.session.inputs.forEach(self.session.removeInput)
                 self.session.outputs.forEach(self.session.removeOutput)
                 self.session.sessionPreset = .high
+                self.framesAreTurned = false
+                #if os(iOS)
+                // Without this an iPad cuts the camera when another app shares the screen.
+                if self.session.isMultitaskingCameraAccessSupported {
+                    self.session.isMultitaskingCameraAccessEnabled = true
+                }
+                #endif
                 guard let device = Self.captureDevice() else {
                     self.session.commitConfiguration()
                     self.reportFailure(.cameraUnavailable, token: token, reason: "no video capture device")
@@ -388,6 +408,22 @@ public final class CaptureService: NSObject, ObservableObject {
 
     // MARK: - Platform differences
 
+    #if os(iOS)
+    /// Keeps what Vision sees aligned with the preview as an iPad is turned.
+    func turnFrames(to rotation: FrameRotation) {
+        guard turnsFrames else { return }
+        queue.async { [self] in
+            guard let connection = output.connection(with: .video) else { return }
+            rotation.apply(to: connection)
+            if connection.isVideoMirroringSupported {
+                connection.automaticallyAdjustsVideoMirroring = false
+                connection.isVideoMirrored = true
+            }
+            framesAreTurned = true
+        }
+    }
+    #endif
+
     nonisolated private static func captureDevice() -> AVCaptureDevice? {
         #if os(iOS)
         AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front)
@@ -412,22 +448,23 @@ public final class CaptureService: NSObject, ObservableObject {
         #endif
     }()
 
-    nonisolated private static let frameOrientation: CGImagePropertyOrientation = {
+    nonisolated private var frameOrientation: CGImagePropertyOrientation {
         #if os(iOS)
-        .leftMirrored
+        turnsFrames ? .up : .leftMirrored
         #else
         .up
         #endif
-    }()
+    }
 
     /// Vision reports landmarks relative to the image *after* applying the
     /// orientation above — rotated 90° on iOS — so the size used to map them
-    /// back onto the preview must be swapped relative to the raw buffer there.
-    nonisolated private static func orientedSize(of pixelBuffer: CVPixelBuffer) -> CGSize {
+    /// back onto the preview must be swapped relative to the raw buffer there,
+    /// except on an iPad, whose frames arrive already turned.
+    nonisolated private func orientedSize(of pixelBuffer: CVPixelBuffer) -> CGSize {
         let width = CVPixelBufferGetWidth(pixelBuffer)
         let height = CVPixelBufferGetHeight(pixelBuffer)
         #if os(iOS)
-        return CGSize(width: height, height: width)
+        return turnsFrames ? CGSize(width: width, height: height) : CGSize(width: height, height: width)
         #else
         return CGSize(width: width, height: height)
         #endif
@@ -440,10 +477,10 @@ extension CaptureService: AVCaptureVideoDataOutputSampleBufferDelegate {
         didOutput sampleBuffer: CMSampleBuffer,
         from connection: AVCaptureConnection
     ) {
-        guard let token = activeGeneration,
+        guard let token = activeGeneration, !turnsFrames || framesAreTurned,
               let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-        let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: Self.frameOrientation, options: [:])
-        let videoSize = Self.orientedSize(of: pixelBuffer)
+        let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: frameOrientation, options: [:])
+        let videoSize = orientedSize(of: pixelBuffer)
         let now = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
 
         do {
@@ -513,7 +550,7 @@ extension CaptureService: AVCaptureVideoDataOutputSampleBufferDelegate {
             let shouldCheckIdentity = faceIsClear && frameCounter % Self.identityFrameInterval == 0
             let identityObservation = shouldCheckIdentity
                 ? try? FaceIdentification.featurePrint(
-                    from: pixelBuffer, faceBoundingBox: face.boundingBox, orientation: Self.frameOrientation
+                    from: pixelBuffer, faceBoundingBox: face.boundingBox, orientation: frameOrientation
                 )
                 : nil
 
